@@ -6,9 +6,11 @@ CORS(app)
 
 try:
     from google import genai
-    client = genai.Client()
+    client = genai.Client(api_key=os.environ.get("GEMINI_API_KEY"))
     HAS_GEMINI = True
-except:
+    print("GEMINI OK - Chave encontrada")
+except Exception as e:
+    print("ERRO GEMINI INIT:", e)
     client = None
     HAS_GEMINI = False
 
@@ -18,7 +20,8 @@ def resposta_offline(p):
         return "Olá! Sou SG Bot 👋 Respondo sobre: Escola, Banco, Governo, Hospital, Mercado, Universidade, Rádio, Hotel, Loja, Indústria, Agricultura, Meteorologia, Tecnologia, Gimo Security Pro, Dados e Router. O que precisas?"
     if "escola" in p or "aula" in p or "matricula" in p: return "ESCOLA: Matrícula: BI, 2 fotos, Certificado anterior. Exames nacionais 10ª e 12ª classe."
     if "universidade" in p or "faculdade" in p or "curso" in p: return "UNIVERSIDADE: Cursos: Direito, Gestão, Informática, Engenharia, Saúde. Precisas de 12ª classe + Exame de admissão."
-    if "banco" in p or "m-pesa" in p or "e-mola" in p or "conta" in p: return "BANCO: BCI, BIM, Standard Bank, Moza. Abrir conta: BI + NUIT + Residência. M-Pesa: *150#"
+    # CORRIGIDO: "conta-me" NÃO é banco, só "conta no banco" / "abrir conta"
+    if "banco" in p or "m-pesa" in p or "e-mola" in p or "abrir conta" in p or "conta no banco" in p or "saldo" in p: return "BANCO: BCI, BIM, Standard Bank, Moza. Abrir conta: BI + NUIT + Residência. M-Pesa: *150#"
     if "governo" in p or "duat" in p or "nuit" in p or "passaporte" in p or "bi" in p: return "GOVERNO: BI-Conservatória, NUIT-Autoridade Tributária, Passaporte-Migração, DUAT-Cadastro."
     if "hospital" in p or "febre" in p or "doente" in p or "dor" in p: return "HOSPITAL: Emergência liga 117. Hospital Central Maputo 24h. Leva BI e Cartão de saúde."
     if "mercado" in p or "preço" in p or "comprar" in p: return "MERCADO: Arroz 10kg ~900MT, Tomate 1kg ~80MT. Mercados: Xipamanine, Fajardo, Central."
@@ -42,20 +45,18 @@ HTML = """<!DOCTYPE html><html lang='pt'><head><meta charset='UTF-8'><meta name=
 def home():
     return HTML
 
+def tentar_gemini(pergunta):
+    if not HAS_GEMINI or not client:
+        print("GEMINI OFF - sem client")
+        return None
+    try:
+        resp = client.models.generate_content(model="gemini-2.0-flash", contents=f"Tu és SG Bot Moçambique. Responde curto em português de Moçambique: {pergunta}")
+        print("GEMINI OK - respondeu")
+        return resp.text
+    except Exception as e:
+        print("ERRO GEMINI PERGUNTAR:", e)
+        return None
+
 @app.route("/perguntar", methods=["POST"])
 def perguntar():
-    data = request.get_json(force=True, silent=True) or {}
-    pergunta = data.get("pergunta","").strip()
-    if not pergunta: return jsonify({"resposta":"Escreve a tua pergunta."})
-    off = resposta_offline(pergunta)
-    if off: return jsonify({"resposta": off})
-    if HAS_GEMINI and client:
-        try:
-            resp = client.models.generate_content(model="gemini-2.5-flash", contents=f"Tu és SG Bot Moçambique. Responde curto em português de Moçambique: {pergunta}")
-            return jsonify({"resposta": resp.text})
-        except: pass
-    return jsonify({"resposta":"Posso ajudar com Escola, Banco, Governo, Hospital, Mercado, Universidade, Rádio, Hotel, Loja, Indústria, Agricultura, Meteorologia, Tecnologia, Gimo Security Pro, Dados e Router. O que precisas?"})
-
-if __name__ == "__main__":
-    port = int(os.environ.get("PORT", 5000))
-    app.run(host="0.0.0.0", port=port)
+    data = request
