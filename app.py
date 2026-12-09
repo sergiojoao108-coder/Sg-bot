@@ -20,7 +20,6 @@ def resposta_offline(p):
         return "Olá! Sou SG Bot 👋 Respondo sobre: Escola, Banco, Governo, Hospital, Mercado, Universidade, Rádio, Hotel, Loja, Indústria, Agricultura, Meteorologia, Tecnologia, Gimo Security Pro, Dados e Router. O que precisas?"
     if "escola" in p or "aula" in p or "matricula" in p: return "ESCOLA: Matrícula: BI, 2 fotos, Certificado anterior. Exames nacionais 10ª e 12ª classe."
     if "universidade" in p or "faculdade" in p or "curso" in p: return "UNIVERSIDADE: Cursos: Direito, Gestão, Informática, Engenharia, Saúde. Precisas de 12ª classe + Exame de admissão."
-    # CORRIGIDO: "conta-me" NÃO é banco, só "conta no banco" / "abrir conta"
     if "banco" in p or "m-pesa" in p or "e-mola" in p or "abrir conta" in p or "conta no banco" in p or "saldo" in p: return "BANCO: BCI, BIM, Standard Bank, Moza. Abrir conta: BI + NUIT + Residência. M-Pesa: *150#"
     if "governo" in p or "duat" in p or "nuit" in p or "passaporte" in p or "bi" in p: return "GOVERNO: BI-Conservatória, NUIT-Autoridade Tributária, Passaporte-Migração, DUAT-Cadastro."
     if "hospital" in p or "febre" in p or "doente" in p or "dor" in p: return "HOSPITAL: Emergência liga 117. Hospital Central Maputo 24h. Leva BI e Cartão de saúde."
@@ -47,16 +46,47 @@ def home():
 
 def tentar_gemini(pergunta):
     if not HAS_GEMINI or not client:
-        print("GEMINI OFF - sem client")
         return None
     try:
         resp = client.models.generate_content(model="gemini-2.0-flash", contents=f"Tu és SG Bot Moçambique. Responde curto em português de Moçambique: {pergunta}")
+        texto = None
+        try:
+            texto = resp.text
+        except:
+            texto = None
+        if not texto:
+            try:
+                texto = resp.candidates[0].content.parts[0].text
+            except:
+                texto = None
+        if not texto:
+            print("GEMINI VEIO VAZIO")
+            return None
         print("GEMINI OK - respondeu")
-        return resp.text
+        return texto
     except Exception as e:
         print("ERRO GEMINI PERGUNTAR:", e)
         return None
 
 @app.route("/perguntar", methods=["POST"])
 def perguntar():
-    data = request
+    try:
+        data = request.get_json(force=True, silent=True) or {}
+        pergunta = data.get("pergunta","").strip()
+        if not pergunta: return jsonify({"resposta":"Escreve a tua pergunta."})
+        p_low = pergunta.lower()
+        if "curiosidade" in p_low or "conta-me" in p_low or "conta me" in p_low or "quem foi" in p_low or "o que é" in p_low or "o que e" in p_low or "porque" in p_low or "por que" in p_low or "como funciona" in p_low or "historia" in p_low or "história" in p_low:
+            g = tentar_gemini(pergunta)
+            if g: return jsonify({"resposta": g})
+        off = resposta_offline(pergunta)
+        if off: return jsonify({"resposta": off})
+        g = tentar_gemini(pergunta)
+        if g: return jsonify({"resposta": g})
+        return jsonify({"resposta":"Posso ajudar com Escola, Banco, Governo, Hospital, Mercado, Universidade, Rádio, Hotel, Loja, Indústria, Agricultura, Meteorologia, Tecnologia, Gimo Security Pro, Dados e Router. O que precisas?"})
+    except Exception as e:
+        print("ERRO PERGUNTAR GERAL:", e)
+        return jsonify({"resposta":"Estou com dificuldade agora, tenta de novo. WhatsApp: +27688952830"})
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port)
