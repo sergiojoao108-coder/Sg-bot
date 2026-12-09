@@ -48,7 +48,7 @@ def tentar_gemini(pergunta):
     if not HAS_GEMINI or not client:
         return None
     try:
-        resp = client.models.generate_content(model="gemini-2.0-flash", contents=f"Tu és SG Bot Moçambique. Responde curto em português de Moçambique: {pergunta}")
+        resp = client.models.generate_content(model="gemini-3.8-flash", contents=f"Tu és SG Bot Moçambique. Responde curto em português de Moçambique: {pergunta}")
         texto = None
         try:
             texto = resp.text
